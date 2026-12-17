@@ -25,7 +25,7 @@ const clock = (ms: number) => {
 };
 
 /** Apple Music now-playing card with transport controls, read from the Windows media session. */
-export default function MusicPlayer({ active }: { active: boolean }) {
+export default function MusicPlayer({ active, onNowPlaying }: { active: boolean; onNowPlaying?: (np: NowPlaying | null) => void }) {
   const visible = usePageVisible() && active;
   const [np, setNp] = useState<NowPlaying | null>(null);
   const [art, setArt] = useState<string | null>(null);
@@ -34,6 +34,8 @@ export default function MusicPlayer({ active }: { active: boolean }) {
   const [tour, setTour] = useState(false);
   const keyRef = useRef<string | null>(null);
   const tourChecked = useRef(false);
+  const publish = useRef(onNowPlaying);
+  publish.current = onNowPlaying;
 
   const poll = useCallback(async () => {
     try {
@@ -43,8 +45,10 @@ export default function MusicPlayer({ active }: { active: boolean }) {
       else if (!n.key) setArt(null);
       setNp(n);
       setPos(n.positionMs);
+      publish.current?.(n);
     } catch (e) {
       console.warn("media poll failed", e);
+      publish.current?.(null);
     }
   }, []);
 

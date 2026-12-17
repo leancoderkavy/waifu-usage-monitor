@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { Session } from "../types";
+import type { NowPlaying } from "../api";
+import SessionArena from "./SessionArena";
+import { IDLE_SECONDS, WORKING_SECONDS, sessionState } from "../session-scene";
 
 const TOOL: Record<string, { name: string; color: string; icon: string }> = {
   codex: { name: "Codex", color: "#2a58c4", icon: "✦" },
@@ -9,8 +12,8 @@ const TOOL: Record<string, { name: string; color: string; icon: string }> = {
 };
 
 /** Working = wrote to its log in the last 2 minutes. Idle = within 15. */
-const WORKING = 120;
-const IDLE = 15 * 60;
+const WORKING = WORKING_SECONDS;
+const IDLE = IDLE_SECONDS;
 
 function ago(secs: number): string {
   if (secs < 60) return `${Math.max(0, Math.round(secs))}s ago`;
@@ -29,7 +32,8 @@ function kilo(n?: number | null): string | null {
 function Row({ s, now, i }: { s: Session; now: number; i: number }) {
   const tool = TOOL[s.tool] ?? { name: s.tool, color: "#6b7896", icon: "•" };
   const idle = now - s.lastActive;
-  const state = s.tool === "ollama" ? "loaded" : idle <= WORKING ? "working" : idle <= IDLE ? "idle" : "done";
+  const inferred = sessionState(s, now);
+  const state = inferred === "earlier" ? "done" : inferred;
   return (
     <motion.div
       className={`session ${state}`}
@@ -71,7 +75,7 @@ function Row({ s, now, i }: { s: Session; now: number; i: number }) {
   );
 }
 
-export default function SessionsPanel({ sessions, loading }: { sessions: Session[]; loading: boolean }) {
+export default function SessionsPanel({ sessions, loading, nowPlaying }: { sessions: Session[]; loading: boolean; nowPlaying?: NowPlaying | null }) {
   const [showEarlier, setShowEarlier] = useState(false);
   const now = Date.now() / 1000;
 
@@ -88,6 +92,7 @@ export default function SessionsPanel({ sessions, loading }: { sessions: Session
 
   return (
     <div className="sessions">
+      <SessionArena sessions={sessions} now={now} loading={loading} music={nowPlaying} />
       <div className="sessions-summary">
         <div className="stat">
           <b>{working}</b>

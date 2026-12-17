@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { listen } from "@tauri-apps/api/event";
-import { api, loadSettings, loadWatchedPosts, saveSettings, saveWatchedPosts } from "./api";
+import { api, loadSettings, loadWatchedPosts, saveSettings, saveWatchedPosts, type NowPlaying } from "./api";
 import { requestMonitor, STATE_EVENT, type MonitorState } from "./monitor";
 import { speak } from "./voice";
 import {
@@ -67,6 +67,18 @@ export default function App() {
   const [feedErrors, setFeedErrors] = useState<string[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(null);
+  // The squad only needs track identity and play state. Progress polling must
+  // not rerender the entire dashboard or retain the player's artwork payload.
+  const updateSoundtrack = useCallback((next: NowPlaying | null) => {
+    setNowPlaying(previous => {
+      if (!next) return null;
+      if (previous && previous.key === next.key && previous.title === next.title
+        && previous.artist === next.artist && previous.connected === next.connected
+        && previous.playing === next.playing) return previous;
+      return { ...next, artwork: null };
+    });
+  }, []);
   const [sys, setSys] = useState<SystemStats | null>(null);
   const [sysHistory, setSysHistory] = useState<SysSample[]>([]);
   const sysRef = useRef<SystemStats | null>(null);
@@ -255,7 +267,7 @@ export default function App() {
             )}
             <b>{mood === "panic" ? "CRITICAL" : mood === "worried" ? "CAUTION" : mood === "pouty" ? "LINK ERROR" : mood === "sleepy" ? "STANDBY" : "NOMINAL"}</b>
           </div>
-          <MusicPlayer active={!dormant} />
+          <MusicPlayer active={!dormant} onNowPlaying={updateSoundtrack} />
           <SpeechBubble name={settings.waifuName} text={line} onTyping={setTalking} />
           {!dormant && <Character settings={settings} mood={mood} talking={talking} onPoke={poke} />}
           <div className="nameplate">
@@ -338,7 +350,7 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 12 }}
               >
-                <SessionsPanel sessions={sessions} loading={sessionsLoading} />
+                <SessionsPanel sessions={sessions} loading={sessionsLoading} nowPlaying={nowPlaying} />
               </motion.div>
             ) : tab === "accounts" ? (
               <motion.div
